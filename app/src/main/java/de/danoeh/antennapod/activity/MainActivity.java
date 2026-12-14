@@ -112,6 +112,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private OnBackPressedCallback openDefaultPageBackPressedCallback;
     private int lastTheme = 0;
     private Insets systemBarInsets = Insets.NONE;
+    private boolean openPlayerWhenVisible = false;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -295,6 +296,11 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private class AntennaPodBottomSheetCallback extends BottomSheetBehavior.BottomSheetCallback {
         @Override
         public void onStateChanged(@NonNull View view, int state) {
+            AudioPlayerFragment audioPlayer = (AudioPlayerFragment) getSupportFragmentManager()
+                    .findFragmentByTag(AudioPlayerFragment.TAG);
+            if (audioPlayer != null) {
+                audioPlayer.updateVideoPlayer();
+            }
             if (state == BottomSheetBehavior.STATE_COLLAPSED) {
                 onSlide(view, 0.0f);
                 bottomSheetBackPressedCallback.setEnabled(false);
@@ -399,9 +405,12 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     }
 
     public void setPlayerVisible(boolean visible) {
-        getBottomSheet().setLocked(!visible);
         findViewById(R.id.audioplayerFragment).setVisibility(visible ? View.VISIBLE : View.GONE);
         if (visible) {
+            if (openPlayerWhenVisible) {
+                openPlayerWhenVisible = false;
+                openPlayer();
+            }
             bottomSheetCallback.onStateChanged(null, getBottomSheet().getState()); // Update toolbar visibility
         } else {
             getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED);
@@ -721,8 +730,14 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
                     UserPreferences.setAllowMobileStreaming(true);
                     PlaybackController.bindToMedia3Service(this, MediaController::play);
                 })
-                .setNeutralButton(R.string.cancel_label, null)
+                .setNeutralButton(R.string.cancel_label, (dialog, which) -> dialog.cancel())
+                .setOnCancelListener(dialog -> openPlayerWhenVisible = false)
                 .show();
+    }
+
+    private void openPlayer() {
+        sheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        bottomSheetCallback.onSlide(null, 1.0f);
     }
 
     private void handleNavIntent() {
@@ -758,8 +773,12 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             }
             sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
         } else if (intent.getBooleanExtra(MainActivityStarter.EXTRA_OPEN_PLAYER, false)) {
-            sheetBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-            bottomSheetCallback.onSlide(null, 1.0f);
+            if (findViewById(R.id.audioplayerFragment).getVisibility() == View.VISIBLE) {
+                openPlayer();
+            } else {
+                // Playback has not started yet, so the player is still hidden
+                openPlayerWhenVisible = true;
+            }
         } else {
             handleDeeplink(intent.getData());
         }
