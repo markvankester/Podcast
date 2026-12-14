@@ -6,6 +6,7 @@ import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.KeyEvent;
@@ -25,8 +26,10 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.drawerlayout.widget.DrawerLayout;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentContainerView;
+import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.work.WorkInfo;
 import androidx.work.WorkManager;
 import com.bumptech.glide.Glide;
@@ -113,6 +116,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     private int lastTheme = 0;
     private Insets systemBarInsets = Insets.NONE;
     private boolean openPlayerWhenVisible = false;
+    private long lastChildFragmentAt;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -133,6 +137,22 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             public void onTabClicked(String tag) {
                 sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
                 loadFragment(tag, null);
+            }
+
+            @Override
+            public void onTabReselected(String tag) {
+                sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+                FragmentManager fm = getSupportFragmentManager();
+                if (!tag.equals(NavDrawerFragment.getLastNavFragment(MainActivity.this))) {
+                    loadFragment(tag, null);
+                } else if (fm.getBackStackEntryCount() > 0) {
+                    fm.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
+                } else {
+                    Fragment fragment = fm.findFragmentByTag(MAIN_FRAGMENT_TAG);
+                    if (fragment != null) {
+                        scrollToTop(fragment.getView());
+                    }
+                }
             }
 
             @Override
@@ -528,6 +548,13 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
 
     public void loadChildFragment(Fragment fragment, String navigationTag) {
         Objects.requireNonNull(fragment);
+        long now = SystemClock.uptimeMillis();
+        Fragment top = getSupportFragmentManager().findFragmentByTag(MAIN_FRAGMENT_TAG);
+        if (now - lastChildFragmentAt < 600 && top != null && top.getClass() == fragment.getClass()
+                && sameArguments(top.getArguments(), fragment.getArguments())) {
+            return;
+        }
+        lastChildFragmentAt = now;
         if (navigationTag != null && bottomNavigation != null) {
             bottomNavigation.updateSelectedItem(navigationTag);
         }
@@ -537,6 +564,42 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
                 .addToBackStack(null)
                 .commit();
         updateMainBackCallbackEnabledState();
+    }
+
+    private static boolean scrollToTop(View view) {
+        if (view instanceof NestedScrollView) {
+            ((NestedScrollView) view).smoothScrollTo(0, 0);
+            return true;
+        } else if (view instanceof RecyclerView && ((RecyclerView) view).getLayoutManager() != null
+                && ((RecyclerView) view).getLayoutManager().canScrollVertically()) {
+            ((RecyclerView) view).smoothScrollToPosition(0);
+            return true;
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (scrollToTop(group.getChildAt(i))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static boolean sameArguments(Bundle a, Bundle b) {
+        int sizeA = a == null ? 0 : a.size();
+        int sizeB = b == null ? 0 : b.size();
+        if (sizeA != sizeB) {
+            return false;
+        }
+        if (sizeA == 0) {
+            return true;
+        }
+        for (String key : a.keySet()) {
+            if (!b.containsKey(key) || !Objects.deepEquals(a.get(key), b.get(key))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void updateSearchActive() {

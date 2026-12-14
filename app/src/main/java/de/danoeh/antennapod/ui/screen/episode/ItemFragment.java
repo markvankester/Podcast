@@ -33,6 +33,7 @@ import de.danoeh.antennapod.actionbutton.PlayLocalActionButton;
 import de.danoeh.antennapod.actionbutton.StreamActionButton;
 import de.danoeh.antennapod.actionbutton.VisitWebsiteActionButton;
 import de.danoeh.antennapod.activity.MainActivity;
+import de.danoeh.antennapod.ui.podcast.PodcastMetrics;
 import de.danoeh.antennapod.databinding.FeeditemFragmentBinding;
 import de.danoeh.antennapod.ui.common.ClipboardUtils;
 import de.danoeh.antennapod.event.EpisodeDownloadEvent;
@@ -235,8 +236,14 @@ public class ItemFragment extends Fragment {
 
     private void onFragmentLoaded() {
         if (webviewData != null && !itemsLoaded) {
+            String data = webviewData;
+            if (getActivity() instanceof MainActivity) {
+                int clearance = Math.round((((MainActivity) getActivity()).getPodcastChrome().getPeekHeight()
+                        / getResources().getDisplayMetrics().density) + PodcastMetrics.CONTENT_GAP_DP);
+                data += String.format(Locale.US, "<style>body { padding-bottom: %dpx; }</style>", clearance);
+            }
             viewBinding.webvDescription.loadDataWithBaseURL(
-                    "https://127.0.0.1", webviewData, "text/html", "utf-8", "about:blank");
+                    "https://127.0.0.1", data, "text/html", "utf-8", "about:blank");
         }
         updateAppearance();
     }

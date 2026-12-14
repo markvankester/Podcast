@@ -20,6 +20,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -94,6 +95,8 @@ import java.util.Locale;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
+import de.danoeh.antennapod.model.playback.MediaType;
+import de.danoeh.antennapod.ui.appstartintent.VideoPlayerActivityStarter;
 import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.screen.feed.preferences.SkipPreferenceDialog;
 import de.danoeh.antennapod.event.FeedItemEvent;
@@ -200,6 +203,8 @@ public class AudioPlayerFragment extends Fragment implements
         coverBlurView = root.findViewById(R.id.podcast_player_cover_blur);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             coverBlurView.setRenderEffect(RenderEffect.createBlurEffect(70, 70, Shader.TileMode.CLAMP));
+            coverBlurView.setOutlineProvider(ViewOutlineProvider.BOUNDS);
+            coverBlurView.setClipToOutline(true);
         }
         sheet = root.findViewById(R.id.podcast_player_sheet);
         sheetContent = root.findViewById(R.id.podcast_player_sheet_content);
@@ -1055,6 +1060,12 @@ public class AudioPlayerFragment extends Fragment implements
         Fragment cover = getChildFragmentManager().findFragmentByTag("f" + POS_COVER);
         if (cover instanceof CoverFragment) {
             ((CoverFragment) cover).updateVideoPlayer();
+        }
+        if (currentMedia != null && currentMedia.getMediaType() == MediaType.VIDEO
+                && getActivity() instanceof MainActivity
+                && ((MainActivity) getActivity()).getBottomSheet().getState() == BottomSheetBehavior.STATE_EXPANDED) {
+            ((MainActivity) getActivity()).getBottomSheet().setState(BottomSheetBehavior.STATE_COLLAPSED);
+            startActivity(new VideoPlayerActivityStarter(requireContext()).getIntent());
         }
     }
 

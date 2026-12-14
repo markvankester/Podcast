@@ -99,7 +99,7 @@ public class PillDismissLayout extends FrameLayout {
             dragging = false;
         }
         if (velocityTracker != null) {
-            velocityTracker.addMovement(event);
+            track(event);
         }
         if (event.getActionMasked() == MotionEvent.ACTION_MOVE && !dragging && !blocked) {
             float dx = event.getRawX() - downX;
@@ -125,7 +125,7 @@ public class PillDismissLayout extends FrameLayout {
             return super.onTouchEvent(event);
         }
         if (velocityTracker != null) {
-            velocityTracker.addMovement(event);
+            track(event);
         }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_MOVE:
@@ -187,6 +187,13 @@ public class PillDismissLayout extends FrameLayout {
             tracking.cancel();
             tracking = null;
         }
+    }
+
+    private void track(MotionEvent event) {
+        MotionEvent onScreen = MotionEvent.obtain(event);
+        onScreen.offsetLocation(event.getRawX() - event.getX(), event.getRawY() - event.getY());
+        velocityTracker.addMovement(onScreen);
+        onScreen.recycle();
     }
 
     private void recycleTracker() {

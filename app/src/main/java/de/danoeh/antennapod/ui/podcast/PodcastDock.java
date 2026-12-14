@@ -43,6 +43,8 @@ public class PodcastDock {
     public interface Listener {
         void onTabClicked(String tag);
 
+        void onTabReselected(String tag);
+
         void onSearchClicked();
     }
 
@@ -94,6 +96,10 @@ public class PodcastDock {
             tabsContainer.addView(tabs[i], new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
             tabs[i].setOnClickListener(v -> {
                 PodcastHaptics.tick(v);
+                if (index == selectedIndex) {
+                    listener.onTabReselected(TAGS[index]);
+                    return;
+                }
                 select(index, true);
                 listener.onTabClicked(TAGS[index]);
             });
