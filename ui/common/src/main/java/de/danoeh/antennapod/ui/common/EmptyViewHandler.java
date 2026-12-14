@@ -17,10 +17,12 @@ import android.widget.RelativeLayout;
 import android.widget.TextView;
 
 public class EmptyViewHandler {
+    private static final long REVEAL_DELAY_MS = 250;
     private boolean layoutAdded = false;
     private ListAdapter listAdapter;
     private RecyclerView.Adapter<?> recyclerAdapter;
     private View listView;
+    private final Runnable reveal = this::showNow;
 
     private final View emptyView;
     private final TextView tvTitle;
@@ -70,6 +72,7 @@ public class EmptyViewHandler {
     }
 
     public void hide() {
+        emptyView.removeCallbacks(reveal);
         emptyView.setVisibility(View.GONE);
     }
 
@@ -80,6 +83,7 @@ public class EmptyViewHandler {
         addToParentView(listView);
         layoutAdded = true;
         this.listView = listView;
+        listView.addOnLayoutChangeListener(clearanceListener);
         listView.setEmptyView(emptyView);
         updateAdapter(listView.getAdapter());
     }
@@ -91,6 +95,7 @@ public class EmptyViewHandler {
         addToParentView(recyclerView);
         layoutAdded = true;
         this.listView = recyclerView;
+        recyclerView.addOnLayoutChangeListener(clearanceListener);
         updateAdapter(recyclerView.getAdapter());
     }
 
@@ -167,7 +172,27 @@ public class EmptyViewHandler {
         } else {
             empty = true;
         }
-        emptyView.setVisibility(empty ? View.VISIBLE : View.GONE);
+        if (!empty) {
+            emptyView.removeCallbacks(reveal);
+            emptyView.setVisibility(View.GONE);
+        } else if (emptyView.getVisibility() == View.GONE) {
+            emptyView.setVisibility(View.INVISIBLE);
+            emptyView.postDelayed(reveal, REVEAL_DELAY_MS);
+        }
         listView.setVisibility(empty ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void showNow() {
+        emptyView.setVisibility(View.VISIBLE);
+    }
+
+    private final View.OnLayoutChangeListener clearanceListener = (v, left, top, right, bottom,
+            oldLeft, oldTop, oldRight, oldBottom) -> matchClearance(v);
+
+    private void matchClearance(View v) {
+        if (emptyView.getPaddingBottom() != v.getPaddingBottom()) {
+            emptyView.setPadding(emptyView.getPaddingLeft(), emptyView.getPaddingTop(),
+                    emptyView.getPaddingRight(), v.getPaddingBottom());
+        }
     }
 }

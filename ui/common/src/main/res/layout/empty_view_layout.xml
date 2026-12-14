@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,8 +13,13 @@
 
     <ImageView
         android:id="@+id/emptyViewIcon"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="88dp"
+        android:layout_height="88dp"
+        android:background="@drawable/podcast_bg_empty_icon"
+        android:importantForAccessibility="no"
+        android:padding="24dp"
+        android:scaleType="fitCenter"
+        app:tint="?attr/podcast_accent"
         android:visibility="gone"
         tools:src="@drawable/ic_feed"
         tools:visibility="visible" />
@@ -22,17 +28,22 @@
         android:id="@+id/emptyViewTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="16sp"
+        android:paddingTop="12dp"
+        android:textAppearance="@style/TextAppearance.Podcast.TitleMedium"
+        android:textSize="@dimen/podcast_text_xl"
         android:textAlignment="center"
-        android:textColor="?android:attr/textColorPrimary"
+        android:textColor="?attr/podcast_text_primary"
         tools:text="Title" />
 
     <TextView
         android:id="@+id/emptyViewMessage"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textSize="14sp"
+        android:paddingTop="4dp"
+        android:textAppearance="@style/TextAppearance.Podcast.BodyMedium"
+        android:textSize="@dimen/podcast_text_body"
         android:textAlignment="center"
+        android:textColor="?attr/podcast_text_secondary"
         tools:text="Message" />
 
     <Button

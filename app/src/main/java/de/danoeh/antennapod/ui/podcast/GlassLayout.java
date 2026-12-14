@@ -68,9 +68,11 @@ public class GlassLayout extends FrameLayout {
     };
     private GlassBlurRenderer blurRenderer;
     private boolean preDrawRegistered = false;
+    private boolean blurPaused = false;
+    private final int pageColor;
 
     private final ViewTreeObserver.OnPreDrawListener preDrawListener = () -> {
-        if (Build.VERSION.SDK_INT >= 31 && blurRenderer != null && !powerSave) {
+        if (Build.VERSION.SDK_INT >= 31 && blurRenderer != null && !powerSave && !blurPaused) {
             blurRenderer.record();
         }
         return true;
@@ -92,6 +94,7 @@ public class GlassLayout extends FrameLayout {
         tintColor = MaterialColors.getColor(context, R.attr.podcast_glass_surface, Color.argb(184, 255, 255, 255));
         fallbackColor = MaterialColors.getColor(context, R.attr.podcast_glass_surface_fallback,
                 Color.argb(235, 255, 255, 255));
+        pageColor = MaterialColors.getColor(context, R.attr.podcast_background, Color.WHITE);
         highlightColor = MaterialColors.getColor(context, R.attr.podcast_glass_highlight,
                 Color.argb(204, 255, 255, 255));
         borderWidth = PodcastMetrics.dp(context, 1);
@@ -126,6 +129,19 @@ public class GlassLayout extends FrameLayout {
 
     public void setBlurSnapshot(Window window) {
         snapshotWindow = window;
+    }
+
+    public void setBlurPaused(boolean paused) {
+        if (blurPaused == paused) {
+            return;
+        }
+        blurPaused = paused;
+        if (!paused) {
+            if (Build.VERSION.SDK_INT >= 31 && blurRenderer != null) {
+                blurRenderer.forceRecord();
+            }
+            invalidate();
+        }
     }
 
     public void setCornerRadius(float cornerRadius, boolean topOnly) {
@@ -308,6 +324,7 @@ public class GlassLayout extends FrameLayout {
         } else if (Build.VERSION.SDK_INT >= 31 && !powerSave && blurRenderer != null) {
             canvas.save();
             canvas.clipPath(shapePath);
+            canvas.drawColor(pageColor);
             blurred = blurRenderer.draw(canvas);
             canvas.restore();
         }

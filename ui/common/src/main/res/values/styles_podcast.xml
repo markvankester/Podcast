@@ -40,6 +40,7 @@
         <item name="actionModeStyle">@style/Widget.Podcast.ActionMode</item>
         <item name="chipStyle">@style/Widget.Podcast.Chip</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Podcast.BottomSheetDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Podcast.AlertDialog</item>
         <item name="popupMenuStyle">@style/Widget.Podcast.PopupMenu</item>
         <item name="android:popupMenuStyle">@style/Widget.Podcast.PopupMenu.Framework</item>
         <item name="android:contextPopupMenuStyle" tools:targetApi="n">@style/Widget.Podcast.PopupMenu.Framework</item>
@@ -89,6 +90,7 @@
         <item name="actionModeStyle">@style/Widget.Podcast.ActionMode</item>
         <item name="chipStyle">@style/Widget.Podcast.Chip</item>
         <item name="bottomSheetDialogTheme">@style/ThemeOverlay.Podcast.BottomSheetDialog</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Podcast.AlertDialog</item>
         <item name="popupMenuStyle">@style/Widget.Podcast.PopupMenu</item>
         <item name="android:popupMenuStyle">@style/Widget.Podcast.PopupMenu.Framework</item>
         <item name="android:contextPopupMenuStyle" tools:targetApi="n">@style/Widget.Podcast.PopupMenu.Framework</item>
@@ -139,6 +141,73 @@
         <item name="elevationOverlayEnabled">false</item>
         <item name="enableEdgeToEdge">true</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+    <style name="ThemeOverlay.Podcast.AlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSurface">?attr/podcast_menu_surface</item>
+        <item name="colorSurfaceContainerHigh">?attr/podcast_menu_surface</item>
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="fontFamily">@font/manrope</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/Podcast.AlertDialog.Title</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/Podcast.AlertDialog.Body</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/Podcast.Shape.Dialog</item>
+        <item name="buttonBarButtonStyle">@style/Widget.Podcast.Dialog.Button</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Widget.Podcast.Dialog.Button</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Widget.Podcast.Dialog.Button.Secondary</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Widget.Podcast.Dialog.Button.Secondary.Flush</item>
+        <item name="textInputStyle">@style/Widget.Podcast.Input.Outlined</item>
+        <item name="alertDialogStyle">@style/Podcast.AlertDialog.Frame</item>
+    </style>
+    <style name="Podcast.AlertDialog.Frame" parent="MaterialAlertDialog.Material3">
+        <item name="backgroundInsetStart">24dp</item>
+        <item name="backgroundInsetEnd">24dp</item>
+        <item name="backgroundInsetTop">80dp</item>
+        <item name="backgroundInsetBottom">80dp</item>
+    </style>
+    <style name="Podcast.AlertDialog.Title" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:fontFamily">@font/manrope_extrabold</item>
+        <item name="android:textColor">?attr/podcast_text_primary</item>
+        <item name="android:textSize">20sp</item>
+    </style>
+    <style name="Podcast.AlertDialog.Body" parent="">
+        <item name="android:fontFamily">@font/manrope</item>
+        <item name="android:textSize">@dimen/podcast_text_body</item>
+        <item name="android:textColor">?attr/podcast_text_secondary</item>
+        <item name="android:lineSpacingMultiplier">1.1</item>
+    </style>
+    <style name="Podcast.Shape.Dialog" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">@dimen/podcast_radius_sheet</item>
+    </style>
+    <style name="Widget.Podcast.Dialog.Button" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">@dimen/podcast_text_body</item>
+        <item name="android:textColor">?attr/podcast_accent</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="rippleColor">?attr/podcast_accent_soft</item>
+    </style>
+    <style name="Widget.Podcast.Dialog.Button.Secondary">
+        <item name="android:textColor">?attr/podcast_text_secondary</item>
+        <item name="rippleColor">?attr/podcast_subtle_fill</item>
+    </style>
+    <style name="Widget.Podcast.Dialog.Button.Secondary.Flush" parent="Widget.Material3.Button.TextButton.Dialog.Flush">
+        <item name="android:fontFamily">@font/manrope_bold</item>
+        <item name="fontFamily">@font/manrope_bold</item>
+        <item name="android:textSize">@dimen/podcast_text_body</item>
+        <item name="android:textColor">?attr/podcast_text_secondary</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="rippleColor">?attr/podcast_subtle_fill</item>
+    </style>
+    <style name="Widget.Podcast.Input.Outlined" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">@dimen/podcast_radius_medium</item>
+        <item name="boxCornerRadiusTopEnd">@dimen/podcast_radius_medium</item>
+        <item name="boxCornerRadiusBottomStart">@dimen/podcast_radius_medium</item>
+        <item name="boxCornerRadiusBottomEnd">@dimen/podcast_radius_medium</item>
+        <item name="endIconTint">?attr/podcast_text_secondary</item>
+        <item name="hintTextColor">?attr/podcast_accent</item>
+        <item name="android:textColorHint">?attr/podcast_text_secondary</item>
+        <item name="android:fontFamily">@font/manrope</item>
     </style>
     <style name="Widget.Podcast.ActionMode" parent="Widget.Material3.ActionMode">
         <item name="height">1dp</item>

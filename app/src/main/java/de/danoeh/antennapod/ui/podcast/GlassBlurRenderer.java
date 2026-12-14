@@ -18,6 +18,7 @@ final class GlassBlurRenderer {
     private static final String TAG = "GlassBlurRenderer";
     private static final float BLUR_DP = 20f;
     private static final long SAME_FRAME_NANOS = 4_000_000L;
+    static final float CONTENT_SCALE = 0.25f;
     private static final Map<View, SharedContent> SHARED = new HashMap<>();
 
     private final View glass;
@@ -29,6 +30,8 @@ final class GlassBlurRenderer {
     private final int padding;
     private boolean recorded = false;
     private boolean failed = false;
+    private long recordedVersion = -1;
+    private int recordedDx = Integer.MIN_VALUE, recordedDy = Integer.MIN_VALUE, recordedW = -1, recordedH = -1;
 
     GlassBlurRenderer(View glass, View content) {
         this.glass = glass;
@@ -43,7 +46,11 @@ final class GlassBlurRenderer {
         }
         shared = existing;
         shared.users++;
-        node.setRenderEffect(GlassEffects.blurSaturation(glass.getContext(), blur));
+        node.setRenderEffect(GlassEffects.blurSaturation(glass.getContext(), blur * CONTENT_SCALE));
+    }
+
+    void forceRecord() {
+        shared.recorded = false;
     }
 
     void release() {
@@ -52,17 +59,18 @@ final class GlassBlurRenderer {
         shared.users--;
         if (shared.users <= 0) {
             shared.node.discardDisplayList();
+            if (shared.previous != null) shared.previous.discardDisplayList();
             SHARED.remove(content);
         }
     }
 
-    private boolean isVisibleOnScreen() {
+    private boolean isVisibleOnScreen(boolean ignoreAlpha) {
         if (!glass.isShown()) {
             return false;
         }
         View view = glass;
         while (true) {
-            if (view.getAlpha() <= 0f) {
+            if (!ignoreAlpha && view.getAlpha() <= 0f) {
                 return false;
             }
             ViewParent parent = view.getParent();
@@ -74,12 +82,16 @@ final class GlassBlurRenderer {
     }
 
     void record() {
-        if (failed) {
+        record(true);
+    }
+
+    private void record(boolean redrawIfFirst) {
+        if (failed || SharedContent.recordingNow) {
             return;
         }
         int width = glass.getWidth();
         int height = glass.getHeight();
-        if (width == 0 || height == 0 || !isVisibleOnScreen() || !content.isAttachedToWindow()) {
+        if (width == 0 || height == 0 || !isVisibleOnScreen(!recorded) || !content.isAttachedToWindow()) {
             recorded = false;
             return;
         }
@@ -90,18 +102,28 @@ final class GlassBlurRenderer {
             }
             glass.getLocationOnScreen(glassLocation);
             content.getLocationOnScreen(contentLocation);
-            int nodeWidth = width + 2 * padding;
-            int nodeHeight = height + 2 * padding;
+            int dx = contentLocation[0] - glassLocation[0];
+            int dy = contentLocation[1] - glassLocation[1];
+            if (recorded && recordedVersion == shared.version && dx == recordedDx && dy == recordedDy
+                    && width == recordedW && height == recordedH && node.hasDisplayList()) {
+                return;
+            }
+            int nodeWidth = (int) Math.ceil((width + 2 * padding) * CONTENT_SCALE);
+            int nodeHeight = (int) Math.ceil((height + 2 * padding) * CONTENT_SCALE);
             node.setPosition(0, 0, nodeWidth, nodeHeight);
             RecordingCanvas canvas = node.beginRecording(nodeWidth, nodeHeight);
             try {
-                canvas.translate(contentLocation[0] - glassLocation[0] + padding,
-                        contentLocation[1] - glassLocation[1] + padding);
+                canvas.translate((dx + padding) * CONTENT_SCALE, (dy + padding) * CONTENT_SCALE);
                 canvas.drawRenderNode(shared.node);
             } finally {
                 node.endRecording();
             }
-            if (!recorded) {
+            recordedVersion = shared.version;
+            recordedDx = dx;
+            recordedDy = dy;
+            recordedW = width;
+            recordedH = height;
+            if (!recorded && redrawIfFirst) {
                 glass.invalidate();
             }
             recorded = true;
@@ -116,24 +138,29 @@ final class GlassBlurRenderer {
         if (failed || !canvas.isHardwareAccelerated()) {
             return false;
         }
-        if (!recorded) {
-            record();
+        if (!recorded && !SharedContent.recordingNow) {
+            record(false);
         }
         if (!recorded) {
             return false;
         }
         canvas.translate(-padding, -padding);
+        canvas.scale(1f / CONTENT_SCALE, 1f / CONTENT_SCALE);
         canvas.drawRenderNode(node);
         return true;
     }
 
     private static final class SharedContent {
         final View content;
-        final RenderNode node = new RenderNode("podcast_glass_content");
+        RenderNode node = new RenderNode("podcast_glass_content");
+        RenderNode previous = null;
         final int backgroundColor;
         int users = 0;
         long lastRecordEnd = 0;
         boolean recorded = false;
+        long version = 0;
+        private int recordedWidth = -1, recordedHeight = -1, recordedScrollX, recordedScrollY;
+        static boolean recordingNow;
 
         SharedContent(View content, int backgroundColor) {
             this.content = content;
@@ -142,7 +169,7 @@ final class GlassBlurRenderer {
 
         boolean record() {
             long now = System.nanoTime();
-            if (recorded && now - lastRecordEnd < SAME_FRAME_NANOS) {
+            if (recorded && now - lastRecordEnd < SAME_FRAME_NANOS && node.hasDisplayList()) {
                 return true;
             }
             int width = content.getWidth();
@@ -150,14 +177,35 @@ final class GlassBlurRenderer {
             if (width == 0 || height == 0) {
                 return false;
             }
-            node.setPosition(0, 0, width, height);
-            RecordingCanvas canvas = node.beginRecording(width, height);
+            if (recorded && node.hasDisplayList() && !content.isDirty()
+                    && width == recordedWidth && height == recordedHeight
+                    && content.getScrollX() == recordedScrollX && content.getScrollY() == recordedScrollY) {
+                return true;
+            }
+            previous = node;
+            node = new RenderNode("podcast_glass_content");
+            int layerWidth = Math.max(1, (int) Math.ceil(width * CONTENT_SCALE));
+            int layerHeight = Math.max(1, (int) Math.ceil(height * CONTENT_SCALE));
+            node.setPosition(0, 0, layerWidth, layerHeight);
+            node.setUseCompositingLayer(true, null);
+            RecordingCanvas canvas = node.beginRecording(layerWidth, layerHeight);
+            recordingNow = true;
             try {
+                canvas.scale(CONTENT_SCALE, CONTENT_SCALE);
+                canvas.save();
+                canvas.translate(-content.getScrollX(), -content.getScrollY());
                 canvas.drawColor(backgroundColor);
                 content.draw(canvas);
+                canvas.restore();
             } finally {
+                recordingNow = false;
                 node.endRecording();
             }
+            version++;
+            recordedWidth = width;
+            recordedHeight = height;
+            recordedScrollX = content.getScrollX();
+            recordedScrollY = content.getScrollY();
             recorded = true;
             lastRecordEnd = System.nanoTime();
             return true;

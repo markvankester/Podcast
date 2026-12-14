@@ -174,6 +174,7 @@ public class PodcastChrome {
             root.setAlpha(1f - Math.min(1f, offset * 2.5f));
             root.setVisibility(offset >= 0.99f ? View.INVISIBLE : View.VISIBLE);
         }
+        setGlassPaused(root, offset > 0f && offset < 1f);
 
         if (sheet == null) {
             sheet = activity.findViewById(R.id.audioplayerFragment);
@@ -194,6 +195,18 @@ public class PodcastChrome {
         if (playerContent != null) {
             playerContent.setAlpha(fade);
             playerContent.setVisibility(fade < 0.01f ? View.INVISIBLE : View.VISIBLE);
+        }
+    }
+
+    private void setGlassPaused(View view, boolean paused) {
+        if (view instanceof GlassLayout) {
+            ((GlassLayout) view).setBlurPaused(paused);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                setGlassPaused(group.getChildAt(i), paused);
+            }
         }
     }
 
