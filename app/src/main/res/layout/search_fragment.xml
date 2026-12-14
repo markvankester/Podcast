@@ -60,6 +60,63 @@
         android:paddingTop="12dp"
         android:paddingHorizontal="@dimen/additional_horizontal_spacing" />
 
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/recentSearches"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/filter_chips"
+        android:background="?attr/podcast_background"
+        android:clickable="true"
+        android:focusable="false"
+        android:clipToPadding="false"
+        android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/additional_horizontal_spacing">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/recent_searches_label"
+                style="@style/Podcast.Text.Subtitle" />
+
+            <TextView
+                android:id="@+id/recentSearchesClear"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:gravity="center_vertical"
+                android:text="@string/clear_history_label"
+                android:textColor="?attr/podcast_accent"
+                android:clickable="true"
+                android:focusable="true"
+                style="@style/Podcast.Text.Subtitle" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/recentSearchesList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:orientation="vertical" />
+
+    </LinearLayout>
+
+    </androidx.core.widget.NestedScrollView>
+
     <de.danoeh.antennapod.ui.view.FloatingSelectMenu
         android:id="@+id/floatingSelectMenu"
         android:layout_width="match_parent"

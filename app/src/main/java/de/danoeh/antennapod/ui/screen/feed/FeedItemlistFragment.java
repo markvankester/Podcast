@@ -615,8 +615,13 @@ public class FeedItemlistFragment extends Fragment implements AdapterView.OnItem
     }
 
     private void loadFeedImage() {
+        int thumbnailSize = (int) (52 * getResources().getDisplayMetrics().density);
         Glide.with(this)
                 .load(feed.getImageUrl())
+                .thumbnail(Glide.with(this)
+                        .load(feed.getImageUrl())
+                        .apply(new RequestOptions().fitCenter().override(thumbnailSize, thumbnailSize)
+                                .onlyRetrieveFromCache(true)))
                 .apply(new RequestOptions()
                     .placeholder(R.color.light_gray)
                     .error(R.color.light_gray)

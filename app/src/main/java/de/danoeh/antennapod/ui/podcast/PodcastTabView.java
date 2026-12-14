@@ -5,6 +5,7 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.Gravity;
@@ -14,6 +15,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.annotation.DrawableRes;
 import androidx.annotation.StringRes;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.view.AccessibilityDelegateCompat;
@@ -47,6 +49,7 @@ public class PodcastTabView extends FrameLayout {
         selectedTypeface = ResourcesCompat.getFont(context, R.font.manrope_bold);
         setClickable(true);
         setFocusable(true);
+        setForeground(ContextCompat.getDrawable(context, R.drawable.podcast_ripple_pill));
         labelText = context.getString(labelRes);
         setContentDescription(labelText);
         ViewCompat.setAccessibilityDelegate(this, new AccessibilityDelegateCompat() {
@@ -78,6 +81,7 @@ public class PodcastTabView extends FrameLayout {
         label.setText(labelRes);
         label.setTextSize(TypedValue.COMPLEX_UNIT_PX, context.getResources().getDimension(R.dimen.podcast_text_xxs));
         label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
         label.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

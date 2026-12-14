@@ -68,7 +68,8 @@ public final class PodcastMenus {
                     lastRank != -1 && rank / 10 != lastRank / 10)
                     .setChecked(item.isCheckable() ? item.isChecked() : null)
                     .setOpensSubmenu(item.hasSubMenu())
-                    .setEnabled(item.isEnabled()));
+                    .setEnabled(item.isEnabled())
+                    .setDestructive(isDestructive(item.getItemId())));
             lastRank = rank;
         }
         PodcastPopupMenu.show(anchor, PodcastPopupMenu.Colors.fromTheme(context), entries, id -> {
@@ -102,6 +103,12 @@ public final class PodcastMenus {
                 listener.onMenuItemClick(item);
             }
         });
+    }
+
+    public static boolean isDestructive(int id) {
+        return id == R.id.remove_item || id == R.id.delete_folder_item || id == R.id.clear_history_item
+                || id == R.id.clear_queue || id == R.id.clear_logs_item
+                || id == R.id.action_delete_downloads_played;
     }
 
     @Nullable

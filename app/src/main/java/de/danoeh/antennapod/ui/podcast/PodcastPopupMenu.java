@@ -13,7 +13,9 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -50,6 +52,7 @@ public final class PodcastPopupMenu {
         Boolean checked;
         boolean opensSubmenu;
         boolean enabled = true;
+        boolean destructive;
 
         public Entry(int id, @Nullable Drawable icon, CharSequence label,
                      @Nullable CharSequence value, boolean startsGroup) {
@@ -72,6 +75,11 @@ public final class PodcastPopupMenu {
 
         public Entry setEnabled(boolean enabled) {
             this.enabled = enabled;
+            return this;
+        }
+
+        public Entry setDestructive(boolean destructive) {
+            this.destructive = destructive;
             return this;
         }
     }
@@ -182,6 +190,29 @@ public final class PodcastPopupMenu {
 
         popup.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         popup.setAnimationStyle(0);
+        OutsideDrags outsideDrags = new OutsideDrags(popup, anchor.getRootView());
+        popup.setTouchInterceptor(outsideDrags);
+        View.OnAttachStateChangeListener closeWithAnchor = new View.OnAttachStateChangeListener() {
+            @Override
+            public void onViewAttachedToWindow(View v) {
+            }
+
+            @Override
+            public void onViewDetachedFromWindow(View v) {
+                popup.dismiss();
+            }
+        };
+        anchor.addOnAttachStateChangeListener(closeWithAnchor);
+        popup.setOnDismissListener(() -> {
+            anchor.removeOnAttachStateChangeListener(closeWithAnchor);
+            outsideDrags.cancelPassing();
+            outsideDrags.clearDown();
+        });
+        Activity host = findActivity(context);
+        if (!anchor.isAttachedToWindow() || (host != null && (host.isFinishing() || host.isDestroyed()))) {
+            anchor.removeOnAttachStateChangeListener(closeWithAnchor);
+            return popup;
+        }
         popup.showAsDropDown(anchor, shadow, PodcastMetrics.dp(context, 8) - shadow, Gravity.END);
 
         View window = frame.getRootView();
@@ -285,6 +316,92 @@ public final class PodcastPopupMenu {
         return glass;
     }
 
+    private static final class OutsideDrags implements View.OnTouchListener {
+        private final PopupWindow popup;
+        private final View screen;
+        private final int slop;
+        private final int[] popupLocation = new int[2];
+        private final int[] screenLocation = new int[2];
+        @Nullable
+        private MotionEvent down;
+        @Nullable
+        private MotionEvent last;
+        private boolean passing;
+
+        OutsideDrags(PopupWindow popup, View screen) {
+            this.popup = popup;
+            this.screen = screen;
+            slop = ViewConfiguration.get(screen.getContext()).getScaledTouchSlop();
+        }
+
+        @Override
+        public boolean onTouch(View popupView, MotionEvent event) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                clearDown();
+                passing = false;
+                boolean outside = event.getX() < 0 || event.getY() < 0
+                        || event.getX() >= popupView.getWidth() || event.getY() >= popupView.getHeight();
+                if (!outside) {
+                    return false;
+                }
+                down = onScreen(popupView, event);
+                return true;
+            }
+            if (down == null) {
+                return false;
+            }
+            MotionEvent moved = onScreen(popupView, event);
+            if (action == MotionEvent.ACTION_MOVE && !passing
+                    && Math.hypot(moved.getX() - down.getX(), moved.getY() - down.getY()) > slop) {
+                passing = true;
+                popupView.animate().alpha(0f).setDuration(120).start();
+                screen.dispatchTouchEvent(down);
+            }
+            if (passing) {
+                screen.dispatchTouchEvent(moved);
+                if (last != null) {
+                    last.recycle();
+                }
+                last = MotionEvent.obtain(moved);
+            }
+            moved.recycle();
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                passing = false;
+                clearDown();
+                popup.dismiss();
+            }
+            return true;
+        }
+
+        private MotionEvent onScreen(View popupView, MotionEvent event) {
+            popupView.getLocationOnScreen(popupLocation);
+            screen.getLocationOnScreen(screenLocation);
+            MotionEvent copy = MotionEvent.obtain(event);
+            copy.offsetLocation(popupLocation[0] - screenLocation[0], popupLocation[1] - screenLocation[1]);
+            return copy;
+        }
+
+        private void cancelPassing() {
+            if (passing && last != null) {
+                last.setAction(MotionEvent.ACTION_CANCEL);
+                screen.dispatchTouchEvent(last);
+            }
+            passing = false;
+        }
+
+        private void clearDown() {
+            if (last != null) {
+                last.recycle();
+                last = null;
+            }
+            if (down != null) {
+                down.recycle();
+            }
+            down = null;
+        }
+    }
+
     @Nullable
     private static Activity findActivity(Context context) {
         while (context instanceof ContextWrapper) {
@@ -327,12 +444,13 @@ public final class PodcastPopupMenu {
                 selected ? PodcastMetrics.dp(context, 2) : 0);
         row.setLayoutParams(rowParams);
 
+        int errorColor = MaterialColors.getColor(context, R.attr.colorError, Color.RED);
         int iconSize = PodcastMetrics.dp(context, 20);
         if (iconColumn) {
             ImageView icon = new ImageView(context);
             if (entry.icon != null) {
                 icon.setImageDrawable(entry.icon.mutate());
-                icon.setImageTintList(ColorStateList.valueOf(colors.text));
+                icon.setImageTintList(ColorStateList.valueOf(entry.destructive ? errorColor : colors.text));
                 icon.setAlpha(0.9f);
             }
             LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(iconSize, iconSize);
@@ -342,7 +460,7 @@ public final class PodcastPopupMenu {
 
         TextView label = new TextView(context);
         label.setText(entry.label);
-        label.setTextColor(selected ? colors.accent : colors.text);
+        label.setTextColor(entry.destructive ? errorColor : selected ? colors.accent : colors.text);
         label.setTextSize(TypedValue.COMPLEX_UNIT_PX,
                 context.getResources().getDimension(R.dimen.podcast_text_l));
         label.setTypeface(ResourcesCompat.getFont(context,

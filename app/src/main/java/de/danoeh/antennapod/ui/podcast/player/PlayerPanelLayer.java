@@ -1,8 +1,5 @@
 package de.danoeh.antennapod.ui.podcast.player;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
 import android.util.AttributeSet;
@@ -11,14 +8,31 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
+import androidx.dynamicanimation.animation.FloatPropertyCompat;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 import de.danoeh.antennapod.ui.podcast.PodcastMetrics;
+import de.danoeh.antennapod.ui.podcast.PodcastMotion;
 
 public class PlayerPanelLayer extends FrameLayout {
     private static final int PANEL_HEIGHT_DP = 620;
     private static final int TOP_GAP_DP = 24;
-    private static final long SETTLE_MS = 260;
+    private static final float SPRING_STIFFNESS = 600f;
+    private static final float SPRING_MIN_VISIBLE_CHANGE = 0.001f;
+
+    private static final FloatPropertyCompat<PlayerPanelLayer> PROGRESS =
+            new FloatPropertyCompat<PlayerPanelLayer>("panelProgress") {
+                @Override
+                public float getValue(PlayerPanelLayer layer) {
+                    return layer.progress;
+                }
+
+                @Override
+                public void setValue(PlayerPanelLayer layer, float value) {
+                    layer.applyProgress(value);
+                }
+            };
 
     public interface Listener {
         void onProgress(float progress);
@@ -39,7 +53,7 @@ public class PlayerPanelLayer extends FrameLayout {
     private boolean moved = false;
     private int topInset = 0;
     private VelocityTracker velocityTracker;
-    private ValueAnimator animator;
+    private SpringAnimation spring;
 
     public PlayerPanelLayer(Context context) {
         this(context, null);
@@ -99,7 +113,7 @@ public class PlayerPanelLayer extends FrameLayout {
         if (panel == null || scrim == null) {
             return;
         }
-        int height = panel.getHeight() > 0 ? panel.getHeight() : PodcastMetrics.dp(getContext(), PANEL_HEIGHT_DP);
+        int height = panelHeight();
         panel.setTranslationY((1f - progress) * height);
         scrim.setAlpha(progress);
         setVisibility(progress <= 0.001f && !dragging && !isAnimating() ? GONE : VISIBLE);
@@ -109,16 +123,18 @@ public class PlayerPanelLayer extends FrameLayout {
     }
 
     private boolean isAnimating() {
-        return animator != null && animator.isRunning();
+        return spring != null && spring.isRunning();
     }
 
     public void settle(boolean open, boolean animate) {
-        if (animator != null) {
-            animator.cancel();
-        }
+        settle(open, animate, 0f);
+    }
+
+    private void settle(boolean open, boolean animate, float velocityY) {
+        stopSpring();
         setVisibility(VISIBLE);
         float target = open ? 1f : 0f;
-        if (!animate) {
+        if (!animate || !PodcastMotion.animatorsEnabled()) {
             dragging = false;
             applyProgress(target);
             if (listener != null) {
@@ -126,38 +142,45 @@ public class PlayerPanelLayer extends FrameLayout {
             }
             return;
         }
-        animator = ValueAnimator.ofFloat(progress, target);
-        animator.setDuration(SETTLE_MS);
-        animator.setInterpolator(new DecelerateInterpolator());
-        animator.addUpdateListener(a -> applyProgress((float) a.getAnimatedValue()));
-        animator.addListener(new AnimatorListenerAdapter() {
-            private boolean cancelled = false;
-
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                cancelled = true;
+        SpringAnimation animation = new SpringAnimation(this, PROGRESS);
+        SpringForce force = new SpringForce(target);
+        force.setStiffness(SPRING_STIFFNESS);
+        force.setDampingRatio(SpringForce.DAMPING_RATIO_NO_BOUNCY);
+        animation.setSpring(force);
+        animation.setMinValue(0f);
+        animation.setMaxValue(1f);
+        animation.setMinimumVisibleChange(SPRING_MIN_VISIBLE_CHANGE);
+        animation.setStartValue(progress);
+        animation.setStartVelocity(-velocityY / Math.max(1, panelHeight()));
+        animation.addEndListener((a, canceled, value, velocity) -> {
+            if (canceled || spring != a) {
+                return;
             }
-
-            @Override
-            public void onAnimationEnd(Animator animation) {
-                if (cancelled) {
-                    return;
-                }
-                dragging = false;
-                applyProgress(target);
-                if (listener != null) {
-                    listener.onSettled(open);
-                }
+            spring = null;
+            dragging = false;
+            applyProgress(target);
+            if (listener != null) {
+                listener.onSettled(open);
             }
         });
-        animator.start();
+        spring = animation;
+        animation.start();
+    }
+
+    private int panelHeight() {
+        return panel.getHeight() > 0 ? panel.getHeight() : PodcastMetrics.dp(getContext(), PANEL_HEIGHT_DP);
+    }
+
+    private void stopSpring() {
+        SpringAnimation running = spring;
+        spring = null;
+        if (running != null && running.isRunning()) {
+            running.cancel();
+        }
     }
 
     public void cancelAnimation() {
-        if (animator != null) {
-            animator.cancel();
-            animator = null;
-        }
+        stopSpring();
         if (velocityTracker != null) {
             velocityTracker.recycle();
             velocityTracker = null;
@@ -172,17 +195,14 @@ public class PlayerPanelLayer extends FrameLayout {
     }
 
     public void beginExternalDrag() {
-        if (animator != null) {
-            animator.cancel();
-        }
+        stopSpring();
         dragging = true;
         dragStartProgress = progress;
         setVisibility(VISIBLE);
     }
 
     public void dragExternal(float panelDeltaUp) {
-        int height = Math.max(1, panel.getHeight() > 0 ? panel.getHeight()
-                : PodcastMetrics.dp(getContext(), PANEL_HEIGHT_DP));
+        int height = Math.max(1, panelHeight());
         applyProgress(dragStartProgress + panelDeltaUp / height);
     }
 
@@ -194,7 +214,7 @@ public class PlayerPanelLayer extends FrameLayout {
         } else {
             open = progress > 0.5f;
         }
-        settle(open, true);
+        settle(open, true, velocityY);
     }
 
     private boolean canScrollUp(View view, float x, float y) {
@@ -227,9 +247,7 @@ public class PlayerPanelLayer extends FrameLayout {
                 downX = event.getX();
                 downY = event.getY();
                 moved = false;
-                if (animator != null) {
-                    animator.cancel();
-                }
+                stopSpring();
                 return false;
             case MotionEvent.ACTION_MOVE:
                 float dy = event.getY() - downY;

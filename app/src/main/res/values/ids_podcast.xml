@@ -4,4 +4,6 @@
     <item name="podcast_player_episode_details" type="id" />
     <item name="podcast_glass_applied" type="id" />
     <item name="podcast_swipe_active" type="id" />
+    <item name="podcast_a11y_swipe_right" type="id" />
+    <item name="podcast_a11y_swipe_left" type="id" />
 </resources>

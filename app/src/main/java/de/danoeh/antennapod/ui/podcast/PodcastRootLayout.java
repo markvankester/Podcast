@@ -59,7 +59,8 @@ public class PodcastRootLayout extends LinearLayout {
             boolean startsGroup = lastGroup != null && lastGroup != item.getGroupId();
             lastGroup = item.getGroupId();
             entries.add(new PodcastPopupMenu.Entry(item.getItemId(),
-                    PodcastMenus.iconFor(getContext(), item), item.getTitle(), null, startsGroup));
+                    PodcastMenus.iconFor(getContext(), item), item.getTitle(), null, startsGroup)
+                    .setDestructive(PodcastMenus.isDestructive(item.getItemId())));
         }
         if (!entries.isEmpty()) {
             PodcastPopupMenu.showSheet(getContext(), contextMenu.getHeaderTitle(), entries,

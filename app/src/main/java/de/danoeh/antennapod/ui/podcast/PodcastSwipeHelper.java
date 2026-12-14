@@ -72,6 +72,7 @@ public class PodcastSwipeHelper implements RecyclerView.OnItemTouchListener {
     private final Map<View, Runnable> running = new HashMap<>();
     private final Map<View, SpringAnimation> springs = new HashMap<>();
     private final Set<View> releasing = new HashSet<>();
+    private final Map<View, Runnable> stuckChecks = new HashMap<>();
     private final List<Neighbour> neighbours = new ArrayList<>();
     private float rowTarget;
     private boolean enabled = true;
@@ -135,6 +136,16 @@ public class PodcastSwipeHelper implements RecyclerView.OnItemTouchListener {
     static SpringAnimation trackSpring(SpringAnimation existing, View view, float target, float stiffness,
                                        float damping, Runnable onUpdate) {
         SpringAnimation spring = existing;
+        if (!PodcastMotion.animatorsEnabled()) {
+            if (spring == null) {
+                spring = new SpringAnimation(view, DynamicAnimation.TRANSLATION_X, target);
+            }
+            view.setTranslationX(target);
+            if (onUpdate != null) {
+                onUpdate.run();
+            }
+            return spring;
+        }
         if (spring == null) {
             spring = new SpringAnimation(view, DynamicAnimation.TRANSLATION_X, target);
             if (onUpdate != null) {
@@ -188,6 +199,12 @@ public class PodcastSwipeHelper implements RecyclerView.OnItemTouchListener {
 
     private static Runnable flingOut(View view, float velocity, boolean fast, float end, Runnable onUpdate,
                                      Runnable onDismissed) {
+        if (!PodcastMotion.animatorsEnabled()) {
+            view.setTranslationX(end);
+            onUpdate.run();
+            onDismissed.run();
+            return null;
+        }
         float density = view.getResources().getDisplayMetrics().density;
         float translation = view.getTranslationX();
         float distance = Math.abs(end - translation);
@@ -251,6 +268,12 @@ public class PodcastSwipeHelper implements RecyclerView.OnItemTouchListener {
     }
 
     public static Runnable snapBack(View view, float velocity, Runnable onUpdate, Runnable onSnapped) {
+        if (!PodcastMotion.animatorsEnabled()) {
+            view.setTranslationX(0f);
+            onUpdate.run();
+            onSnapped.run();
+            return null;
+        }
         SpringAnimation spring = new SpringAnimation(view, DynamicAnimation.TRANSLATION_X, 0f);
         spring.getSpring().setStiffness(SPRING_STIFFNESS).setDampingRatio(SPRING_DAMPING);
         spring.setStartVelocity(velocity);
@@ -281,13 +304,20 @@ public class PodcastSwipeHelper implements RecyclerView.OnItemTouchListener {
     private void springBack(View view, float velocity) {
         stopRunning(view);
         setActive(view, true);
-        running.put(view, snapBack(view, velocity, () -> applyFade(view), () -> {
+        Runnable canceller = snapBack(view, velocity, () -> applyFade(view), () -> {
             running.remove(view);
             setActive(view, false);
-        }));
+        });
+        if (canceller != null) {
+            running.put(view, canceller);
+        }
     }
 
     public void clear() {
+        for (Map.Entry<View, Runnable> entry : new HashMap<>(stuckChecks).entrySet()) {
+            entry.getKey().removeCallbacks(entry.getValue());
+        }
+        stuckChecks.clear();
         for (Map.Entry<View, Runnable> entry : new HashMap<>(running).entrySet()) {
             entry.getValue().run();
             resetView(entry.getKey());
@@ -346,6 +376,10 @@ public class PodcastSwipeHelper implements RecyclerView.OnItemTouchListener {
                 }
             });
             springs.put(view, spring);
+        }
+        if (!PodcastMotion.animatorsEnabled() && releasing.remove(view)) {
+            springs.remove(view);
+            setActive(view, false);
         }
     }
 
@@ -551,13 +585,19 @@ public class PodcastSwipeHelper implements RecyclerView.OnItemTouchListener {
                     running.remove(view);
                     setActive(view, false);
                     callback.onDismissed(swipedItem, toRight);
-                    view.postDelayed(() -> {
+                    Runnable stuckCheck = () -> {
+                        stuckChecks.remove(view);
                         if (Math.abs(view.getTranslationX()) >= view.getWidth()
                                 && swiped.getBindingAdapterPosition() != RecyclerView.NO_POSITION
                                 && !running.containsKey(view)) {
                             springBack(view, 0f);
                         }
-                    }, 1500);
+                    };
+                    Runnable previous = stuckChecks.put(view, stuckCheck);
+                    if (previous != null) {
+                        view.removeCallbacks(previous);
+                    }
+                    view.postDelayed(stuckCheck, 1500);
                 }, () -> {
                     running.remove(view);
                     setActive(view, false);

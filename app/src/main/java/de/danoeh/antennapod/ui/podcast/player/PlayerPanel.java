@@ -157,6 +157,7 @@ public class PlayerPanel {
 
             @Override
             public void onStartDrag(RecyclerView.ViewHolder holder) {
+                PodcastHaptics.gestureStart(holder.itemView);
                 touchHelper.startDrag(holder);
             }
         });

@@ -1064,4 +1064,6 @@
     <string name="wearos_download_to_watch" tools:ignore="UnusedResources">Download to watch</string>
     <string name="wearos_delete_from_watch" tools:ignore="UnusedResources">Delete from watch</string>
     <string name="wearos_on_watch" tools:ignore="UnusedResources">On watch</string>
+    <string name="recent_searches_label">Recent searches</string>
+    <string name="player_position_state">%1$s of %2$s</string>
 </resources>

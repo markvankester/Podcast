@@ -191,6 +191,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_alignParentStart="true"
                                 android:fontFamily="@font/manrope_semibold"
+                                android:fontFeatureSettings="tnum"
                                 android:text="@string/position_default_label"
                                 android:textColor="@color/podcast_white_aCC"
                                 android:textSize="12sp" />
@@ -202,6 +203,7 @@
                                 android:layout_alignParentEnd="true"
                                 android:background="?android:attr/selectableItemBackground"
                                 android:fontFamily="@font/manrope_semibold"
+                                android:fontFeatureSettings="tnum"
                                 android:text="@string/position_default_label"
                                 android:textAlignment="textEnd"
                                 android:textColor="@color/podcast_white_aCC"

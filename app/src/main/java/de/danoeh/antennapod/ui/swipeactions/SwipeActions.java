@@ -2,9 +2,12 @@ package de.danoeh.antennapod.ui.swipeactions;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleObserver;
@@ -16,6 +19,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
+import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.ui.screen.AllEpisodesFragment;
 import de.danoeh.antennapod.ui.screen.download.CompletedDownloadsFragment;
 import de.danoeh.antennapod.ui.screen.FavoritesFragment;
@@ -49,6 +53,35 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
     private RecyclerView attachedRecyclerView;
     private PodcastSwipeHelper swipeHelper;
     private final ItemTouchHelper itemTouchHelper = new ItemTouchHelper(this);
+    private final RecyclerView.OnChildAttachStateChangeListener a11y =
+            new RecyclerView.OnChildAttachStateChangeListener() {
+        @Override
+        public void onChildViewAttachedToWindow(@NonNull View view) {
+            RecyclerView.ViewHolder holder = attachedRecyclerView.getChildViewHolder(view);
+            boolean available = holder instanceof EpisodeItemViewHolder
+                    && ((EpisodeItemViewHolder) holder).getFeedItem() != null
+                    && isSwipeActionEnabled() && actions.hasActions();
+            if (!available) {
+                ViewCompat.removeAccessibilityAction(view, R.id.podcast_a11y_swipe_right);
+                ViewCompat.removeAccessibilityAction(view, R.id.podcast_a11y_swipe_left);
+                return;
+            }
+            ViewCompat.replaceAccessibilityAction(view, new AccessibilityActionCompat(R.id.podcast_a11y_swipe_right,
+                    actions.right.getTitle(view.getContext())), null, (v, args) -> {
+                        performAccessibilitySwipe(v, true);
+                        return true;
+                    });
+            ViewCompat.replaceAccessibilityAction(view, new AccessibilityActionCompat(R.id.podcast_a11y_swipe_left,
+                    actions.left.getTitle(view.getContext())), null, (v, args) -> {
+                        performAccessibilitySwipe(v, false);
+                        return true;
+                    });
+        }
+
+        @Override
+        public void onChildViewDetachedFromWindow(@NonNull View view) {
+        }
+    };
 
     public SwipeActions(int dragDirs, Fragment fragment, String tag) {
         super(dragDirs, 0);
@@ -74,6 +107,16 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
     @OnLifecycleEvent(Lifecycle.Event.ON_START)
     public void reloadPreference() {
         actions = getPrefsWithDefaults(fragment.requireContext(), tag);
+        refreshAccessibilityActions();
+    }
+
+    private void refreshAccessibilityActions() {
+        if (attachedRecyclerView == null || swipeHelper == null) {
+            return;
+        }
+        for (int i = 0; i < attachedRecyclerView.getChildCount(); i++) {
+            a11y.onChildViewAttachedToWindow(attachedRecyclerView.getChildAt(i));
+        }
     }
 
     public void setFilter(FeedItemFilter filter) {
@@ -115,7 +158,20 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
                     }
                 });
         recyclerView.addOnItemTouchListener(swipeHelper);
+        recyclerView.addOnChildAttachStateChangeListener(a11y);
+        refreshAccessibilityActions();
         return this;
+    }
+
+    private void performAccessibilitySwipe(View view, boolean toRight) {
+        if (dragging || !isSwipeActionEnabled()) {
+            return;
+        }
+        RecyclerView.ViewHolder holder = attachedRecyclerView.getChildViewHolder(view);
+        if (holder instanceof EpisodeItemViewHolder) {
+            onItemSwiped(((EpisodeItemViewHolder) holder).getFeedItem(),
+                    toRight ? ItemTouchHelper.RIGHT : ItemTouchHelper.LEFT);
+        }
     }
 
     public void detach() {
@@ -126,6 +182,7 @@ public class SwipeActions extends ItemTouchHelper.SimpleCallback implements Life
     private void removeSwipeHelper() {
         if (attachedRecyclerView != null && swipeHelper != null) {
             attachedRecyclerView.removeOnItemTouchListener(swipeHelper);
+            attachedRecyclerView.removeOnChildAttachStateChangeListener(a11y);
             swipeHelper.clear();
         }
         swipeHelper = null;

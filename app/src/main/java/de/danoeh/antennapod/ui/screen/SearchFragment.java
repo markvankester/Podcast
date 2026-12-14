@@ -1,6 +1,8 @@
 package de.danoeh.antennapod.ui.screen;
 
 
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,10 +12,16 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.SearchView;
+import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import com.google.android.material.appbar.MaterialToolbar;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -55,6 +63,7 @@ import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import de.danoeh.antennapod.ui.screen.subscriptions.FeedMenuHandler;
@@ -71,6 +80,9 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     private static final String ARG_FEED_NAME = "feedName";
     private static final String ARG_FILTER = "filter";
     private static final int SEARCH_DEBOUNCE_INTERVAL = 1500;
+    private static final String PREF_NAME = "SearchFragment";
+    private static final String PREF_RECENT_QUERIES = "recentQueries";
+    private static final int MAX_RECENT_QUERIES = 10;
 
     private EpisodeItemListAdapter adapter;
     private HorizontalFeedListAdapter adapterFeeds;
@@ -86,6 +98,8 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     private Handler automaticSearchDebouncer;
     private long lastQueryChange = 0;
     private boolean isOtherViewInFoucus = false;
+    private View recentSearches;
+    private LinearLayout recentSearchesList;
 
 
     /**
@@ -149,6 +163,21 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         View layout = inflater.inflate(R.layout.search_fragment, container, false);
         setupToolbar(layout.findViewById(R.id.toolbar));
         progressBar = layout.findViewById(R.id.progressBar);
+        recentSearches = layout.findViewById(R.id.recentSearches);
+        recentSearchesList = layout.findViewById(R.id.recentSearchesList);
+        ViewCompat.setAccessibilityDelegate(layout.findViewById(R.id.recentSearchesClear),
+                new AccessibilityDelegateCompat() {
+                    @Override
+                    public void onInitializeAccessibilityNodeInfo(@NonNull View host,
+                                                                  @NonNull AccessibilityNodeInfoCompat info) {
+                        super.onInitializeAccessibilityNodeInfo(host, info);
+                        info.setClassName(Button.class.getName());
+                    }
+                });
+        layout.findViewById(R.id.recentSearchesClear).setOnClickListener(v -> {
+            getRecentPrefs().edit().remove(PREF_RECENT_QUERIES).apply();
+            updateRecentSearches();
+        });
         recyclerView = layout.findViewById(R.id.recyclerView);
         floatingSelectMenu = layout.findViewById(R.id.floatingSelectMenu);
         registerForContextMenu(recyclerView);
@@ -239,6 +268,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        automaticSearchDebouncer.removeCallbacksAndMessages(null);
         EventBus.getDefault().unregister(this);
     }
 
@@ -256,6 +286,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
             public boolean onQueryTextSubmit(String s) {
+                saveRecentQuery(s);
                 searchView.clearFocus();
                 searchWithProgressBar();
                 return true;
@@ -442,8 +473,14 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         String query = searchView.getQuery().toString();
         if (query.isEmpty()) {
             emptyViewHandler.setTitle(R.string.type_to_search);
+            progressBar.setVisibility(View.GONE);
+            this.results = Collections.emptyList();
+            adapter.updateItems(this.results);
+            adapterFeeds.updateData(Collections.emptyList());
+            updateRecentSearches();
             return;
         }
+        recentSearches.setVisibility(View.GONE);
         if (feed != 0 || hasEpisodeFilter) {
             // Search within a feed or with episode-level filters: don't show subscription results
             adapterFeeds.updateData(Collections.emptyList());
@@ -468,6 +505,52 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
+    private SharedPreferences getRecentPrefs() {
+        return requireContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+    }
+
+    private List<String> loadRecentQueries() {
+        String stored = getRecentPrefs().getString(PREF_RECENT_QUERIES, "");
+        List<String> queries = new ArrayList<>();
+        for (String query : stored.split("\n")) {
+            if (!query.isEmpty()) {
+                queries.add(query);
+            }
+        }
+        return queries;
+    }
+
+    private void saveRecentQuery(String query) {
+        String trimmed = query.trim().replace("\n", " ");
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        List<String> queries = loadRecentQueries();
+        queries.remove(trimmed);
+        queries.add(0, trimmed);
+        while (queries.size() > MAX_RECENT_QUERIES) {
+            queries.remove(queries.size() - 1);
+        }
+        getRecentPrefs().edit().putString(PREF_RECENT_QUERIES, String.join("\n", queries)).apply();
+    }
+
+    private void updateRecentSearches() {
+        List<String> queries = loadRecentQueries();
+        recentSearchesList.removeAllViews();
+        for (String query : queries) {
+            View row = getLayoutInflater().inflate(R.layout.search_recent_item, recentSearchesList, false);
+            ((TextView) row.findViewById(R.id.recent_query)).setText(query);
+            row.setOnClickListener(v -> {
+                searchView.setQuery(query, true);
+            });
+            recentSearchesList.addView(row);
+        }
+        recentSearches.setVisibility(queries.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!queries.isEmpty()) {
+            emptyViewHandler.hide();
+        }
+    }
+
     private void searchOnline() {
         if (adapter != null && adapter.inActionMode()) {
             adapter.endSelectMode();
@@ -475,6 +558,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         searchView.clearFocus();
         Keyboard.hide(getActivity());
         String query = searchView.getQuery().toString();
+        saveRecentQuery(query);
         if (query.matches("http[s]?://.*")) {
             startActivity(new OnlineFeedviewActivityStarter(getContext(), query).getIntent());
             return;

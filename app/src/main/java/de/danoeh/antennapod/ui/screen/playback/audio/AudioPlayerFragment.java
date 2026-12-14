@@ -45,11 +45,16 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.dynamicanimation.animation.DynamicAnimation;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 import androidx.fragment.app.Fragment;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.media3.session.MediaController;
 
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestBuilder;
+import com.bumptech.glide.request.RequestOptions;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
 import com.google.android.material.appbar.MaterialToolbar;
@@ -170,6 +175,9 @@ public class AudioPlayerFragment extends Fragment implements
     private boolean seekedToChapterStart = false;
     private int currentChapterIndex = -1;
     private boolean isPlaying = false;
+    private boolean coverScaleInitialised = false;
+    private SpringAnimation coverScaleX;
+    private SpringAnimation coverScaleY;
     private boolean sleepTimerActive = false;
     private boolean castAttached = false;
     private long coverMediaId = -1;
@@ -200,6 +208,9 @@ public class AudioPlayerFragment extends Fragment implements
 
         background = root.findViewById(R.id.podcast_player_background);
         coverView = root.findViewById(R.id.podcast_player_cover);
+        coverScaleInitialised = false;
+        coverScaleX = null;
+        coverScaleY = null;
         coverBlurView = root.findViewById(R.id.podcast_player_cover_blur);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             coverBlurView.setRenderEffect(RenderEffect.createBlurEffect(70, 70, Shader.TileMode.CLAMP));
@@ -402,6 +413,12 @@ public class AudioPlayerFragment extends Fragment implements
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        if (coverScaleX != null) {
+            coverScaleX.cancel();
+            coverScaleY.cancel();
+            coverScaleX = null;
+            coverScaleY = null;
+        }
         if (playerMenu != null) {
             playerMenu.dismiss();
             playerMenu = null;
@@ -626,6 +643,33 @@ public class AudioPlayerFragment extends Fragment implements
         butPlay.setPadding(playing ? padding : padding + PodcastMetrics.dp(getContext(), 2), padding, padding, padding);
         butPlay.setImageTintList(ColorStateList.valueOf(displayedColor));
         panel.setPlaying(playing);
+        updateCoverScale(playing);
+    }
+
+    private void updateCoverScale(boolean playing) {
+        float target = playing ? 1f : 0.85f;
+        if (!coverScaleInitialised || !ValueAnimator.areAnimatorsEnabled()) {
+            coverScaleInitialised = currentMedia != null;
+            if (coverScaleX != null) {
+                coverScaleX.cancel();
+                coverScaleY.cancel();
+            }
+            coverView.setScaleX(target);
+            coverView.setScaleY(target);
+            return;
+        }
+        if (coverScaleX == null) {
+            coverScaleX = newCoverSpring(DynamicAnimation.SCALE_X);
+            coverScaleY = newCoverSpring(DynamicAnimation.SCALE_Y);
+        }
+        coverScaleX.animateToFinalPosition(target);
+        coverScaleY.animateToFinalPosition(target);
+    }
+
+    private SpringAnimation newCoverSpring(DynamicAnimation.ViewProperty property) {
+        SpringAnimation spring = new SpringAnimation(coverView, property);
+        spring.setSpring(new SpringForce(1f).setStiffness(300f).setDampingRatio(0.72f));
+        return spring;
     }
 
     private void loadCover(FeedMedia media) {
@@ -633,7 +677,10 @@ public class AudioPlayerFragment extends Fragment implements
             Glide.with(this).clear(coverTarget);
         }
         final long mediaId = media.getId();
+        final int thumbnailSize = PodcastMetrics.dp(getContext(), 52);
         coverTarget = new CustomTarget<Bitmap>(900, 900) {
+            private boolean thumbnailShown = false;
+
             @Override
             public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
                 if (getView() == null) {
@@ -645,6 +692,10 @@ public class AudioPlayerFragment extends Fragment implements
                     return;
                 }
                 coverView.setImageBitmap(copy);
+                if (!thumbnailShown && Math.max(copy.getWidth(), copy.getHeight()) <= thumbnailSize) {
+                    thumbnailShown = true;
+                    return;
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     coverBlurView.setImageBitmap(copy);
                 } else {
@@ -680,8 +731,18 @@ public class AudioPlayerFragment extends Fragment implements
                 .asBitmap()
                 .disallowHardwareConfig()
                 .load(media.getImageLocation())
+                .thumbnail(listThumbnail(media.getImageLocation()))
                 .error(Glide.with(this).asBitmap().load(ImageResourceUtils.getFallbackImageLocation(media)))
                 .into(coverTarget);
+    }
+
+    private RequestBuilder<Bitmap> listThumbnail(String url) {
+        int size = PodcastMetrics.dp(getContext(), 52);
+        return Glide.with(this)
+                .asBitmap()
+                .disallowHardwareConfig()
+                .load(url)
+                .apply(new RequestOptions().fitCenter().override(size, size).onlyRetrieveFromCache(true));
     }
 
     private void animateColor(@ColorInt int target) {
@@ -778,18 +839,28 @@ public class AudioPlayerFragment extends Fragment implements
             return;
         }
         String elapsed = Converter.getDurationStringLong(convertedPosition);
-        txtvPosition.setText(elapsed);
-        txtvPosition.setContentDescription(getString(R.string.position,
-                Converter.getDurationStringLocalized(getContext(), convertedPosition)));
+        if (!elapsed.contentEquals(txtvPosition.getText())) {
+            txtvPosition.setText(elapsed);
+            txtvPosition.setContentDescription(getString(R.string.position,
+                    Converter.getDurationStringLocalized(getContext(), convertedPosition)));
+        }
+        sbPosition.setTimes(convertedPosition, convertedDuration);
         showTimeLeft = UserPreferences.shouldShowRemainingTime();
         if (showTimeLeft) {
             txtvLength.setContentDescription(getString(R.string.remaining_time,
                     Converter.getDurationStringLocalized(getContext(), remainingTime)));
-            txtvLength.setText(((remainingTime > 0) ? "−" : "") + Converter.getDurationStringLong(remainingTime));
+            String remainingText = ((remainingTime > 0) ? "−" : "")
+                    + Converter.getDurationStringLong(remainingTime);
+            if (!remainingText.contentEquals(txtvLength.getText())) {
+                txtvLength.setText(remainingText);
+            }
         } else {
             txtvLength.setContentDescription(getString(R.string.chapter_duration,
                     Converter.getDurationStringLocalized(getContext(), convertedDuration)));
-            txtvLength.setText(Converter.getDurationStringLong(convertedDuration));
+            String durationText = Converter.getDurationStringLong(convertedDuration);
+            if (!durationText.contentEquals(txtvLength.getText())) {
+                txtvLength.setText(durationText);
+            }
         }
 
         if (!sbPosition.isPressed()) {

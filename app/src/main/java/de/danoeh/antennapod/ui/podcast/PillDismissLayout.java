@@ -40,6 +40,12 @@ public class PillDismissLayout extends FrameLayout {
             return;
         }
         dismissing = true;
+        if (!PodcastMotion.animatorsEnabled()) {
+            setTranslationX(-getWidth());
+            applyFade();
+            finishDismiss();
+            return;
+        }
         animate().translationX(-getWidth()).setDuration(200)
                 .setInterpolator(null).setUpdateListener(a -> applyFade()).withEndAction(this::finishDismiss).start();
     }

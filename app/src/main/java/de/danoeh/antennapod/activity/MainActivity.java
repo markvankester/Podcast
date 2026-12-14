@@ -186,7 +186,8 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
 
         // Consume navigation bar insets - we apply them in setPlayerVisible()
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main_view), (v, insets) -> {
-            systemBarInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            systemBarInsets = insets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             updateInsets();
             return new WindowInsetsCompat.Builder(insets)
                     .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.NONE)

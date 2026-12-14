@@ -82,6 +82,7 @@
                 android:contentDescription="@string/pause_label"
                 android:padding="6dp"
                 android:scaleType="fitCenter"
+                android:stateListAnimator="@animator/podcast_press_scale"
                 app:srcCompat="@drawable/ic_play_48dp"
                 app:tint="?attr/podcast_text_primary"
                 tools:src="@drawable/ic_play_48dp" />

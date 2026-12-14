@@ -6,9 +6,13 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import androidx.appcompat.widget.AppCompatSeekBar;
 import androidx.core.content.ContextCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import de.danoeh.antennapod.R;
+import de.danoeh.antennapod.ui.common.Converter;
 import de.danoeh.antennapod.ui.podcast.PodcastMetrics;
 
 public class PlayerSeekBar extends AppCompatSeekBar {
@@ -21,6 +25,9 @@ public class PlayerSeekBar extends AppCompatSeekBar {
     private final float gap;
     private final float thumbRadius;
     private float[] dividerPos;
+    private int positionMs = -1;
+    private int durationMs = -1;
+    private boolean scrubbing = false;
 
     public PlayerSeekBar(Context context) {
         this(context, null);
@@ -64,6 +71,37 @@ public class PlayerSeekBar extends AppCompatSeekBar {
             dividerPos = trimmed;
         }
         invalidate();
+    }
+
+    public void setTimes(int positionMs, int durationMs) {
+        this.positionMs = positionMs;
+        this.durationMs = durationMs;
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        int action = event.getActionMasked();
+        scrubbing = action != MotionEvent.ACTION_UP && action != MotionEvent.ACTION_CANCEL;
+        return super.onTouchEvent(event);
+    }
+
+    @Override
+    public synchronized void setProgress(int progress) {
+        super.setProgress(progress);
+        if (scrubbing && durationMs > 0 && getMax() > 0) {
+            positionMs = (int) ((long) durationMs * progress / getMax());
+        }
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        if (positionMs >= 0 && durationMs >= 0) {
+            AccessibilityNodeInfoCompat.wrap(info).setStateDescription(getContext().getString(
+                    R.string.player_position_state,
+                    Converter.getDurationStringLocalized(getContext(), positionMs),
+                    Converter.getDurationStringLocalized(getContext(), durationMs)));
+        }
     }
 
     public void highlightCurrentChapter() {

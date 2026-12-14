@@ -10,6 +10,7 @@ import android.view.View;
 import androidx.fragment.app.FragmentActivity;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeItemListAdapter;
+import de.danoeh.antennapod.ui.podcast.PodcastHaptics;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.swipeactions.SwipeActions;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeItemViewHolder;
@@ -47,6 +48,7 @@ public class QueueRecyclerAdapter extends EpisodeItemListAdapter {
             holder.dragHandle.setOnTouchListener((v1, event) -> {
                 if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                     Log.d(TAG, "startDrag()");
+                    PodcastHaptics.gestureStart(v1);
                     swipeActions.startDrag(holder);
                 }
                 return false;
@@ -57,6 +59,7 @@ public class QueueRecyclerAdapter extends EpisodeItemListAdapter {
                     float factor = isLtr ? 1 : -1;
                     if (factor * event.getX() < factor * 0.5 * v1.getWidth()) {
                         Log.d(TAG, "startDrag()");
+                        PodcastHaptics.gestureStart(v1);
                         swipeActions.startDrag(holder);
                     } else {
                         Log.d(TAG, "Ignoring drag in right half of the image");
